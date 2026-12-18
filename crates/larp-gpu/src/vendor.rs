@@ -1408,6 +1408,10 @@ mod tests {
                 "GpuFamily::NvidiaBlackwell | GpuFamily::Other => None,",
             ),
             ("amd_translator.rs", "if policy.vendor != Vendor::Amd {"),
+            (
+                "amd_translator.rs",
+                "let generation = generation(policy.family)?;",
+            ),
         ];
         let base = Path::new(env!("CARGO_MANIFEST_DIR"));
         for (root, prefix) in [(base.join("src"), ""), (base.join("../larp-shader/src"), "shader/")] {
