@@ -1,5 +1,2 @@
 [env]
 TRACY_CLIENT_SYS_CXXFLAGS = "-DTRACY_NO_CALLSTACK"
-
-[build]
-rustflags = ["-C", "target-cpu=x86-64-v3", "-C", "opt-level=3"]
