@@ -1827,6 +1827,26 @@ impl Module {
             && args.get(2).is_some_and(|&idx| self.int_k(idx).is_some())
     }
 
+    /// `LARP_CSE_LOCAL` (test switch, 12/18): kinds of pure values kept block-local in every
+    /// profile: `handles` (binding handles and their annotations), `bools` (and/or/xor of
+    /// lane bits), `both`. Unset: none.
+    fn cse_local_extra(&self, i: u32) -> bool {
+        let mode = cse_local_mode();
+        if mode == 0 {
+            return false;
+        }
+        match &self.insts[i as usize].op {
+            Op::Call(f, _) if mode & 1 != 0 => {
+                let name = self.funcs[*f as usize].name.as_str();
+                name == "dx.op.createHandleFromBinding" || name == "dx.op.annotateHandle"
+            }
+            Op::Bin(Bin::And | Bin::Or | Bin::Xor, _, _) if mode & 2 != 0 => {
+                matches!(self.types[self.insts[i as usize].ty.0 as usize], TypeDef::Int(1))
+            }
+            _ => false,
+        }
+    }
+
     fn is_pressure_local_op(&self, i: u32) -> bool {
         match &self.insts[i as usize].op {
             Op::Call(f, args) => {
@@ -7242,7 +7262,7 @@ impl Module {
                         consts: &self.consts,
                         fast_fp: self.fast_fp,
                     };
-                    let keep_local = match cfg.cse {
+                    let keep_local = self.cse_local_extra(i) || match cfg.cse {
                         CseScope::AllCrossBlock => false,
                         CseScope::NoFixedCrossBlock => {
                             class == Effect::Reads || self.is_host_table_or_extract(i)
@@ -19391,5 +19411,30 @@ mod pr3145_tests {
             .collect();
         assert_eq!(rlfs.len(), 1, "uniform waveReadLaneFirst should fold, divergent must stay");
         assert_eq!(rlfs[0], rlf_div);
+    }
+}
+
+/// `LARP_CSE_LOCAL`: bit 0 handles, bit 1 lane booleans ([`Module::cse_local_extra`]), for
+/// every program, or with `@<hash>[,<hash>..]` after the kind only for those programs.
+pub(crate) fn cse_local_mode() -> u8 {
+    static MODE: std::sync::OnceLock<(u8, Option<Vec<u64>>)> = std::sync::OnceLock::new();
+    let (mode, only) = MODE.get_or_init(|| {
+        let v = std::env::var("LARP_CSE_LOCAL").unwrap_or_default();
+        let (kind, hashes) = v.trim().split_once('@').unwrap_or((v.trim(), ""));
+        let mode = match kind {
+            "handles" => 1,
+            "bools" => 2,
+            "both" => 3,
+            _ => 0,
+        };
+        let only: Vec<u64> = hashes
+            .split(',')
+            .filter_map(|h| u64::from_str_radix(h.trim().trim_start_matches("0x"), 16).ok())
+            .collect();
+        (mode, (!only.is_empty()).then_some(only))
+    });
+    match only {
+        Some(hs) if !hs.contains(&crate::emit::by_hash::current_hash()) => 0,
+        _ => *mode,
     }
 }
