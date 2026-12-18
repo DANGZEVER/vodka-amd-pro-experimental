@@ -65,6 +65,11 @@ jobs:
         run: |
           cargo test --locked --no-fail-fast --lib -p larp-core -p larp-loader -p larp-pipeline -p larp-formats -p larp-deflate -p larp-opus -p larp-gpu -p larp-shader -p larp-hle -p larp-game -p larp-ultrawide
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build launcher frontend
+        working-directory: launcher
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
       - name: Run ALL launcher tests without stopping early
         id: launcher_tests
         continue-on-error: true
