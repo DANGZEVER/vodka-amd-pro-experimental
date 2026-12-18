@@ -690,6 +690,21 @@ impl<Owner> Drop for Feature<Owner> {
 mod tests {
     use super::*;
 
+    fn test_directory(name: &str) -> PathBuf {
+        let parent = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = parent.join(format!("{name}-{}-{nonce}", std::process::id()));
+        std::fs::create_dir(&path).unwrap();
+        path
+    }
+
     #[test]
     fn retired_handles_release_through_their_creator_before_shutdown() {
         use crate::dlss::{LAYOUTS, Params};
@@ -1072,7 +1087,7 @@ mod tests {
 
     #[test]
     fn missing_or_tampered_compatibility_gives_f10_guidance() {
-        let root = std::env::temp_dir().join(format!("larp-nr-compat-{}", std::process::id()));
+        let root = test_directory("larp-nr-compat");
         let compat = root.join("dlss-nr-compat");
         std::fs::create_dir_all(&compat).unwrap();
         assert!(matches!(compatibility(&root), Err(MISSING)));
@@ -1125,8 +1140,7 @@ mod tests {
 
     #[test]
     fn ordinary_local_model_is_pinned_and_still_requires_a_signature() {
-        let root = std::env::temp_dir().join(format!("larp-nr-path-{}", std::process::id()));
-        std::fs::create_dir(&root).unwrap();
+        let root = test_directory("larp-nr-path");
         let path = root.join(RUNTIME);
         std::fs::write(&path, b"unsigned model").unwrap();
         let direct = local_copy(&root).unwrap().unwrap();

@@ -1380,6 +1380,34 @@ mod tests {
                 "sharpen/replay/telemetry.rs",
                 "if crate::vendor::Vendor::from(desc.VendorId) == crate::vendor::Vendor::Nvidia {",
             ),
+            (
+                "amd_translator.rs",
+                "use crate::vendor::{GpuFamily, HostPolicy, Vendor};",
+            ),
+            ("amd_translator.rs", "Rdna2,"),
+            ("amd_translator.rs", "Rdna3,"),
+            ("amd_translator.rs", "Rdna4,"),
+            (
+                "amd_translator.rs",
+                "fn generation(family: GpuFamily) -> Option<RdnaGeneration> {",
+            ),
+            (
+                "amd_translator.rs",
+                "GpuFamily::Rdna2 => Some(RdnaGeneration::Rdna2),",
+            ),
+            (
+                "amd_translator.rs",
+                "GpuFamily::Rdna3 => Some(RdnaGeneration::Rdna3),",
+            ),
+            (
+                "amd_translator.rs",
+                "GpuFamily::Rdna4 => Some(RdnaGeneration::Rdna4),",
+            ),
+            (
+                "amd_translator.rs",
+                "GpuFamily::NvidiaBlackwell | GpuFamily::Other => None,",
+            ),
+            ("amd_translator.rs", "if policy.vendor != Vendor::Amd {"),
         ];
         let base = Path::new(env!("CARGO_MANIFEST_DIR"));
         for (root, prefix) in [(base.join("src"), ""), (base.join("../larp-shader/src"), "shader/")] {
