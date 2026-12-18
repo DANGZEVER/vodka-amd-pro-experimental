@@ -1,0 +1,50 @@
+name: AMD Pro experimental release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: amd-pro-experimental-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pnpm
+        run: npm install --global pnpm@11.21.0
+      - name: Install NSIS
+        run: choco install nsis --yes --no-progress
+      - name: Test release packaging
+        run: .\scripts\tests\build-release.ps1
+      - name: Run project checks
+        run: .\scripts\check.ps1 -Scope Full
+      - name: Build and verify Windows packages
+        run: .\scripts\build-release.ps1
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "amd-pro-experimental-$($env:GITHUB_SHA.Substring(0, 12))"
+          gh release create $tag `
+            dist\vodka-win64.zip `
+            dist\VODKA-Setup.exe `
+            dist\SHA256SUMS.txt `
+            --repo $env:GITHUB_REPOSITORY `
+            --prerelease `
+            --title "VODKA AMD Pro - EXPERIMENTAL" `
+            --notes-file README-AMD-PRO.md
+          if ($LASTEXITCODE -ne 0) { throw "GitHub release creation failed with exit code $LASTEXITCODE." }

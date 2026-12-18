@@ -1,0 +1,21 @@
+{
+  "name": "RX 6800 - i5-9400F",
+  "launch": {
+    "console": "series-s",
+    "resolution": "1920x1080",
+    "rt": "off",
+    "perfOverlay": true
+  },
+  "settings": {
+    "frame_rate": "30",
+    "upscaler": "fsr",
+    "upscaler_mode": "balanced",
+    "frame_generation": "off",
+    "frame_generator": "fsr",
+    "draw_scale": "80%",
+    "crowd_density": "75%",
+    "traffic_density": "65%",
+    "directional_shadow_quality": "low",
+    "local_shadow_quality": "low"
+  }
+}
