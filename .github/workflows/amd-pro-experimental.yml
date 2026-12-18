@@ -30,10 +30,23 @@ jobs:
         run: choco install nsis --yes --no-progress
       - name: Test release packaging
         run: .\scripts\tests\build-release.ps1
-      - name: Run project checks
-        run: .\scripts\check.ps1 -Scope Full
       - name: Build and verify Windows packages
         run: .\scripts\build-release.ps1
+      - name: Print generated shader hashes for compatibility pins
+        run: |
+          $dir = Join-Path $env:GITHUB_WORKSPACE 'target\shader-replace'
+          $extensions = @('.dxil', '.views', '.interface', '.cbvs', '.srvs', '.tsrvs', '.tuavs')
+          $files = @(Get-ChildItem -LiteralPath $dir -File -Recurse |
+            Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() } |
+            Sort-Object FullName)
+          if ($files.Count -ne 183) { throw "Expected 183 generated shader files, found $($files.Count)." }
+          foreach ($file in $files) {
+            $name = [IO.Path]::GetRelativePath($dir, $file.FullName).Replace('\', '/')
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Output "$hash  $name"
+          }
+      - name: Run project checks
+        run: .\scripts\check.ps1 -Scope Full
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
