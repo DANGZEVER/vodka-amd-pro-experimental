@@ -30,24 +30,10 @@ jobs:
         run: choco install nsis --yes --no-progress
       - name: Test release packaging
         run: .\scripts\tests\build-release.ps1
-      - name: Build and verify Windows packages
-        run: .\scripts\build-release.ps1
-      - name: Print generated shader hashes for compatibility pins
-        run: |
-          $dir = Join-Path $env:GITHUB_WORKSPACE 'target\shader-replace'
-          $test = Join-Path $env:GITHUB_WORKSPACE 'crates\larp-gpu\tests\v072_cache_compat.rs'
-          $source = [IO.File]::ReadAllText($test)
-          $pins = [regex]::Matches($source, '(?m)^([0-9a-f]{64})  ([^\r\n]+)\r?$')
-          if ($pins.Count -ne 183) { throw "Expected 183 pinned shader files, found $($pins.Count)." }
-          foreach ($pin in $pins) {
-            $name = $pin.Groups[2].Value
-            $path = Join-Path $dir $name
-            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing generated shader: $name" }
-            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
-            Write-Output "$hash  $name"
-          }
       - name: Run project checks
         run: .\scripts\check.ps1 -Scope Full
+      - name: Build and verify Windows packages
+        run: .\scripts\build-release.ps1
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
