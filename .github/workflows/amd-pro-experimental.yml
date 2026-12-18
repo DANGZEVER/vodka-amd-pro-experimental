@@ -86,6 +86,23 @@ jobs:
         run: .\scripts\tests\build-release.ps1
       - name: Build and verify Windows packages
         run: .\scripts\build-release.ps1 -AllowDirty
+      - name: Upload built binaries (backup artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vodka-amd-pro-binaries
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            dist/**/*.exe
+            dist/**/*.zip
+            dist/**/SHA256SUMS*
+            target/release/**/*.exe
+            build/**/*.zip
+            build/**/*.exe
+            *.zip
+            *.exe
+
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
