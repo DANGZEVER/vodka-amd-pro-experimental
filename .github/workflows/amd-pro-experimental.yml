@@ -28,6 +28,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Cache Rust build (root)
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: root-win2025
+      - name: Cache Rust build (launcher)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/src-tauri
+          key: launcher-win2025
       - name: Verify Rust toolchain and DXC
         run: |
           rustup show active-toolchain
@@ -50,10 +59,26 @@ jobs:
         run: choco install nsis --yes --no-progress
       - name: Check issue attachment handling offline
         run: node --test scripts/tests/issue-logs.test.mjs
+      - name: Run ALL runtime tests without stopping early
+        id: runtime_tests
+        continue-on-error: true
+        run: |
+          cargo test --locked --no-fail-fast --lib -p larp-core -p larp-loader -p larp-pipeline -p larp-formats -p larp-deflate -p larp-opus -p larp-gpu -p larp-shader -p larp-hle -p larp-game -p larp-ultrawide
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run ALL launcher tests without stopping early
+        id: launcher_tests
+        continue-on-error: true
+        run: |
+          cargo test --locked --no-fail-fast --manifest-path launcher/src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Fail if any test suite failed
+        if: steps.runtime_tests.outcome == 'failure' || steps.launcher_tests.outcome == 'failure'
+        run: |
+          Write-Host "Runtime tests outcome: ${{ steps.runtime_tests.outcome }}"
+          Write-Host "Launcher tests outcome: ${{ steps.launcher_tests.outcome }}"
+          throw "Au moins une suite de tests a echoue. Toutes les erreurs sont affichees ci-dessus."
       - name: Test release packaging
         run: .\scripts\tests\build-release.ps1
-      - name: Run project checks
-        run: .\scripts\check.ps1 -Scope Full
       - name: Build and verify Windows packages
         run: .\scripts\build-release.ps1 -AllowDirty
       - name: Publish prerelease
