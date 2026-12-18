@@ -37,7 +37,7 @@ jobs:
           $dir = Join-Path $env:GITHUB_WORKSPACE 'target\shader-replace'
           $test = Join-Path $env:GITHUB_WORKSPACE 'crates\larp-gpu\tests\v072_cache_compat.rs'
           $source = [IO.File]::ReadAllText($test)
-          $pins = [regex]::Matches($source, '(?m)^([0-9a-f]{64})  ([^\r\n]+)$')
+          $pins = [regex]::Matches($source, '(?m)^([0-9a-f]{64})  ([^\r\n]+)\r?$')
           if ($pins.Count -ne 183) { throw "Expected 183 pinned shader files, found $($pins.Count)." }
           foreach ($pin in $pins) {
             $name = $pin.Groups[2].Value
