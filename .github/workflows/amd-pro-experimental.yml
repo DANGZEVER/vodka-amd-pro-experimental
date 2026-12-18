@@ -35,14 +35,15 @@ jobs:
       - name: Print generated shader hashes for compatibility pins
         run: |
           $dir = Join-Path $env:GITHUB_WORKSPACE 'target\shader-replace'
-          $extensions = @('.dxil', '.views', '.interface', '.cbvs', '.srvs', '.tsrvs', '.tuavs')
-          $files = @(Get-ChildItem -LiteralPath $dir -File -Recurse |
-            Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() } |
-            Sort-Object FullName)
-          if ($files.Count -ne 183) { throw "Expected 183 generated shader files, found $($files.Count)." }
-          foreach ($file in $files) {
-            $name = [IO.Path]::GetRelativePath($dir, $file.FullName).Replace('\', '/')
-            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $test = Join-Path $env:GITHUB_WORKSPACE 'crates\larp-gpu\tests\v072_cache_compat.rs'
+          $source = [IO.File]::ReadAllText($test)
+          $pins = [regex]::Matches($source, '(?m)^([0-9a-f]{64})  ([^\r\n]+)$')
+          if ($pins.Count -ne 183) { throw "Expected 183 pinned shader files, found $($pins.Count)." }
+          foreach ($pin in $pins) {
+            $name = $pin.Groups[2].Value
+            $path = Join-Path $dir $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing generated shader: $name" }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
             Write-Output "$hash  $name"
           }
       - name: Run project checks
