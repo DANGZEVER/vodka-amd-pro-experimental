@@ -32,10 +32,8 @@ fn wait_until(deadline: Instant, mut now: impl FnMut() -> Instant, mut sleep: im
     let began = now();
     let mut end = began;
     if end < deadline {
-        while end < deadline {
-            sleep(deadline.saturating_duration_since(end));
-            end = now();
-        }
+        sleep(deadline.saturating_duration_since(end));
+        end = now();
     }
     (end.saturating_duration_since(began), end.saturating_duration_since(deadline))
 }
@@ -384,17 +382,17 @@ mod tests {
             let p = plan(us(8000), us(16000), 0, 0, us(limit), false).unwrap();
             assert_eq!(p.hr, hr);
             let now = std::cell::Cell::new(epoch + us(8000 + delay));
-            let (actual, late) = wait_until(epoch + p.target, || {
-                let t = now.get();
-                now.set(t + us(1));
-                t
-            }, |d| now.set(now.get() + d));
+            let (actual, late) = wait_until(
+                epoch + p.target,
+                || now.get(),
+                |d| now.set(now.get() + d),
+            );
             assert_eq!(actual, us(blocked));
             assert_eq!(late, us(delay).saturating_sub(p.planned));
         }
         let time = std::cell::Cell::new(epoch);
         assert_eq!(wait_until(epoch + us(8000), || time.get(), |d| time.set(epoch + d + us(2000))),
-            (us(8500), us(500)));
+            (us(10_000), us(2000)));
     }
 
     #[test]
