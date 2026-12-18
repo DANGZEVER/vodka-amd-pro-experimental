@@ -6,14 +6,6 @@
     "rt": "off",
     "perfOverlay": true
   },
-  "env": {
-    "LARP_AMD_GLASS_PREPASS": "0",
-    "LARP_AUDIO_CORES": "all",
-    "LARP_AUDIO_MMCSS": "0",
-    "LARP_HDR_REFRESH": "0",
-    "LARP_ALIAS_DIRECT": "1",
-    "LARP_ASYNC_COMPUTE": "0"
-  },
   "settings": {
     "frame_rate": "30",
     "upscaler": "fsr",
