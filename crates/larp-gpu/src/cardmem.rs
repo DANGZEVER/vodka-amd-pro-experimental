@@ -231,6 +231,64 @@ pub(crate) fn figures() -> Option<Figures> {
     look().figures
 }
 
+/// The AegisDX budget adjustment (VODKA Enhanced): the LOCAL budget the
+/// game and the layer read is the system's plus about 3/32 (the same
+/// `>> 4 + >> 5` the standalone dxgi proxy computed), hard-capped at
+/// `LARP_AEGISDX_CAP_MB` (default 768 MiB). `LARP_AEGISDX_MODE=off`
+/// passes the system's budget through unchanged. Only the LOCAL Budget
+/// is adjusted: CurrentUsage and the NON_LOCAL group stay real, so the
+/// Shared figures remain the spill indicator. The system's budget
+/// already tracks the driver, DWM and other apps, so the shown budget
+/// follows them; memory past the real budget is demoted by WDDM into
+/// system RAM (the spill).
+pub(crate) fn aegis_budget(real: u64) -> u64 {
+    let adjusted = aegis_budget_with(real, aegis_off(), aegis_cap());
+    static CALLS: AtomicU64 = AtomicU64::new(0);
+    if adjusted != real && CALLS.fetch_add(1, Relaxed) < 3 {
+        tracing::info!(
+            "AegisDX budget: real={} MB -> shown={} MB (auto +{} MB, cap={} MB)",
+            real >> 20,
+            adjusted >> 20,
+            (adjusted - real) >> 20,
+            aegis_cap() >> 20
+        );
+    }
+    adjusted
+}
+
+/// [`aegis_budget`]'s arithmetic: `real` plus 3/32, at most `cap` extra,
+/// never for a budget of 1 MiB or less.
+fn aegis_budget_with(real: u64, off: bool, cap: u64) -> u64 {
+    if off || real <= (1 << 20) {
+        return real;
+    }
+    let extra = ((real >> 4) + (real >> 5)).min(cap);
+    real.saturating_add(extra)
+}
+
+/// `LARP_AEGISDX_MODE=off`: pass the system's budget through unchanged.
+fn aegis_off() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| {
+        let off = std::env::var("LARP_AEGISDX_MODE").is_ok_and(|v| v.trim().eq_ignore_ascii_case("off"));
+        tracing::info!(off, "perf: AegisDX budget adjustment (LARP_AEGISDX_MODE)");
+        off
+    })
+}
+
+/// `LARP_AEGISDX_CAP_MB=<n>`: the hard limit on the automatic headroom,
+/// in MiB. Default 768.
+fn aegis_cap() -> u64 {
+    static CAP: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *CAP.get_or_init(|| {
+        std::env::var("LARP_AEGISDX_CAP_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .map(|mib| mib.saturating_mul(1 << 20))
+            .unwrap_or(768 << 20)
+    })
+}
+
 /// The texture detail the player asked for (`larp_game` `settings.rs`
 /// `Target::TextureDetail`): how many levels below the title's choice every
 /// streamed texture is asked for, 0 to 2. The title's own band choice is
@@ -647,8 +705,27 @@ pub fn texture_drop_status() -> String {
 
 /// Price both texture and DEFAULT copy heap growth since the DXGI sample.
 /// Published and in-flight slab capacity are counted once in reserved().
+///
+/// Copy-slab growth is priced only with `LARP_COPY_SLAB_PRICE=1` (the
+/// v0.7.7 rule). Unset or `0` restores the v0.7.6 rule: texture growth is
+/// never refused because copy slabs grew in the same look window. Refused
+/// growth falls back to slower paths and shows as late or missing textures
+/// while the card still has room; refusing can cost more than it saves,
+/// the same lesson as the removed slab auto-gate.
 pub(crate) fn may_grow(bytes: u64) -> bool {
-    may_grow_after(look(), crate::texheap::bytes().map(|[heaps, _]| heaps), crate::ownedslab::reserved(), bytes)
+    let slabs = if price_copy_slabs() { crate::ownedslab::reserved() } else { 0 };
+    may_grow_after(look(), crate::texheap::bytes().map(|[heaps, _]| heaps), slabs, bytes)
+}
+
+/// `LARP_COPY_SLAB_PRICE=1` only: price copy-slab growth into the card
+/// growth checks ([`may_grow`]). Default off.
+fn price_copy_slabs() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("LARP_COPY_SLAB_PRICE").is_ok_and(|v| v.trim() == "1");
+        tracing::info!(on, "perf: price copy-slab growth into card growth (LARP_COPY_SLAB_PRICE)");
+        on
+    })
 }
 
 fn may_grow_after(l: Look, heaps: Option<u64>, slabs: u64, bytes: u64) -> bool {
@@ -956,6 +1033,18 @@ mod tests {
         assert!(may_grow_after(l, Some(GIB + 2), GIB + slab, 0));
         assert!(!may_grow_after(l, Some(GIB + 2), GIB + slab, 1));
         assert!(may_grow_after(l, Some(GIB + 2), 0, slab));
+    }
+
+    #[test]
+    fn aegis_budget_adds_three_thirty_seconds_capped() {
+        const MIB: u64 = 1 << 20;
+        // 5152 MiB * 3/32 = 483 MiB, under the 768 MiB cap.
+        assert_eq!(super::aegis_budget_with(5152 * MIB, false, 768 * MIB), 5152 * MIB + 483 * MIB);
+        // 12288 MiB * 3/32 = 1152 MiB, capped at 768.
+        assert_eq!(super::aegis_budget_with(12288 * MIB, false, 768 * MIB), 12288 * MIB + 768 * MIB);
+        assert_eq!(super::aegis_budget_with(5152 * MIB, true, 768 * MIB), 5152 * MIB);
+        assert_eq!(super::aegis_budget_with(MIB, false, 768 * MIB), MIB);
+        assert_eq!(super::aegis_budget_with(0, false, 768 * MIB), 0);
     }
 
     #[cfg(windows)]
