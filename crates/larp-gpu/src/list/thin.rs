@@ -1742,11 +1742,20 @@ fn threads_for(logical: usize, physical: usize, explicit: Option<usize>) -> usiz
     }
 }
 
+fn hybrid_threads_for(logical: usize) -> usize {
+    (logical / 2).clamp(1, 3).min(MOST_THREADS)
+}
+
 fn threads() -> usize {
     static COUNT: OnceLock<usize> = OnceLock::new();
     *COUNT.get_or_init(|| {
         let explicit = std::env::var("LARP_THIN_THREADS").ok().and_then(|s| s.trim().parse().ok());
-        threads_for(crate::host::effective_frame_threads(), TOPOLOGY.get().map_or(0, |t| t.0), explicit)
+        let logical = crate::host::effective_frame_threads();
+        if crate::host::hybrid_lowcore() {
+            hybrid_threads_for(logical)
+        } else {
+            threads_for(logical, TOPOLOGY.get().map_or(0, |t| t.0), explicit)
+        }
     })
 }
 
@@ -1762,14 +1771,14 @@ pub(super) fn priority() -> i32 {
 fn start() {
     let n = threads();
     let prio_mode = priority_mode();
-    let fast_cores = fast_cores_enabled();
+    let frame_cores = fast_cores_enabled() || crate::host::hybrid_lowcore();
     let by_size = largest_first();
     for i in 0..n {
         let worker = move || {
             TRANSLATOR.set(true);
             let slot = i.min(MOST_THREADS - 1);
             SHARD.set(slot);
-            if fast_cores {
+            if frame_cores {
                 crate::host::frame_thread();
             }
             if prio_mode.disable_throttling() {
@@ -3287,6 +3296,8 @@ mod scheduler_tests {
             assert_eq!(threads_for(logical, physical, None), expected);
             assert_eq!(threads_for(logical, physical, Some(7)), 7);
         }
+        assert_eq!(hybrid_threads_for(4), 2);
+        assert_eq!(hybrid_threads_for(6), 3);
         assert!(can_shed(12, 6, 0));
         assert!(!can_shed(16, 8, 0));
         assert!(!can_shed(12, 6, 2));

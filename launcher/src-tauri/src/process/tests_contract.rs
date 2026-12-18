@@ -105,7 +105,7 @@ fn action(config: &Config, root: &Path, kind: Kind, translate: bool) -> Command 
 fn default_play_command() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let config = fixture(root);
+    let mut config = fixture(root);
     assert_eq!(runtime_dir(&config.paths.larp_exe).unwrap(), root);
     let child = action(&config, root, Kind::Play, false);
     assert_command(
@@ -121,6 +121,23 @@ fn default_play_command() {
             "-skipToIIS",
         ],
         play(),
+    );
+    config.launch.scheduler_mode = "hybrid-lowcore".into();
+    let mut hybrid = play();
+    hybrid.insert("LARP_HYBRID_LOWCORE", "1");
+    assert_command(
+        &action(&config, root, Kind::Play, false),
+        root,
+        &[
+            "run",
+            "@/game $ 雪/game_scarlett_master.exe",
+            "--execute",
+            "--console",
+            "series-s",
+            "--",
+            "-skipToIIS",
+        ],
+        hybrid,
     );
     assert!(config.paths.game_dir.join("bindings.ini").is_file());
     assert!(config.paths.cache_dir.join("shaders").is_dir());

@@ -292,6 +292,29 @@ impl Runner {
             }
             Kind::Profile => {}
         };
+        if kind == Kind::Play && config.launch.prewarm_cache {
+            self.check_cancelled()?;
+            let prewarm = planned(ctx, config, root, Kind::Shaders, false).and_then(|command| {
+                output.status.kind = Kind::Shaders;
+                let result = self.execute(command, output, false);
+                output.status.kind = Kind::Play;
+                output.status.done = None;
+                output.status.total = None;
+                result
+            });
+            match prewarm {
+                Ok(report)
+                    if report.exit.success() && !report.diagnostics.preparation.incomplete() => {}
+                Ok(_) => output.note(
+                    "Warning: shader cache prewarming failed; continuing with game launch.",
+                ),
+                Err(error) if error.is::<Cancelled>() => return Err(error),
+                Err(error) => output.note(format!(
+                    "Warning: shader cache prewarming failed ({error}); continuing with game launch."
+                )),
+            }
+            self.check_cancelled()?;
+        }
         let report = self.execute(
             first,
             output,

@@ -1983,6 +1983,16 @@ pub(crate) fn effective_frame_threads() -> usize {
     }
 }
 
+pub(crate) fn hybrid_lowcore() -> bool {
+    static REQUESTED: OnceLock<bool> = OnceLock::new();
+    *REQUESTED.get_or_init(|| {
+        std::env::var("LARP_HYBRID_LOWCORE").is_ok_and(|value| {
+            let value = value.trim();
+            value == "1" || value.eq_ignore_ascii_case("on") || value.eq_ignore_ascii_case("true")
+        })
+    }) && effective_frame_threads() <= 6
+}
+
 /// Binds (`ecores_only = true`) or unbinds (`false`) the current background
 /// worker thread onto non-frame cores (E-cores on Intel hybrid CPUs).
 pub(crate) fn background_thread(ecores_only: bool) {

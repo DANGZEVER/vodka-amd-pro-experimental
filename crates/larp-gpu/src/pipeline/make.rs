@@ -3286,10 +3286,15 @@ fn worker_plan(
 fn worker_count() -> WorkerPlan {
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
     let ram_gib = total_ram_gib();
-    let env_val = std::env::var("LARP_PIPELINE_WORKERS")
-        .or_else(|_| std::env::var("LARP_PRELOAD_THREADS"))
-        .or_else(|_| std::env::var("LARP_PRELOAD_CPU"))
-        .ok();
+    let lowcore = crate::host::hybrid_lowcore();
+    let env_val = if lowcore {
+        Some("1".to_owned())
+    } else {
+        std::env::var("LARP_PIPELINE_WORKERS")
+            .or_else(|_| std::env::var("LARP_PRELOAD_THREADS"))
+            .or_else(|_| std::env::var("LARP_PRELOAD_CPU"))
+            .ok()
+    };
     let asked = match env_val.as_deref().map(|s| s.trim().to_ascii_lowercase()).as_deref() {
         Some("low") => Some((logical / 4).max(1)),
         Some("medium" | "med") => Some((logical / 2).max(2)),
@@ -3299,8 +3304,12 @@ fn worker_count() -> WorkerPlan {
         None => None,
     };
     let avail_phys = memory_status().map(|m| m.ull_avail_phys);
-    let in_world = std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
-        .ok().and_then(|n| n.trim().parse::<usize>().ok());
+    let in_world = if lowcore {
+        Some(1)
+    } else {
+        std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
+            .ok().and_then(|n| n.trim().parse::<usize>().ok())
+    };
     let recover = startup_active()
         && std::env::var_os("LARP_PIPELINE_RECOVERY").is_some_and(|v| v == "1")
         && !QUEUE.lock().unwrap_or_else(|e| e.into_inner()).reserves_retired;
@@ -3419,33 +3428,30 @@ pub(crate) fn effective_compile_slots(max_threads: usize, headroom: Option<u64>)
 
 /// Whether bulk startup/loading pipeline compilation is active (menu hold or
 /// render-phase wait, before gameplay). During bulk builds workers run at
-/// normal priority so Alt-Tabbing to another app (like a browser) does not
-/// starve or EcoQoS-throttle compilation; during gameplay they drop back to
-/// below-normal so stray compiles never preempt title render/audio threads.
+/// normal priority except in hybrid-lowcore mode.
 /// The blob writers follow it too (`super::blobs`).
 pub(super) fn bulk_building() -> bool {
     HOLD.load(Ordering::Relaxed) || AT_PHASES.load(Ordering::Relaxed)
 }
 
-/// Keeps a pipeline worker (or a blob writer, `super::blobs`) at
-/// `THREAD_PRIORITY_NORMAL` during bulk startup /
-/// loading builds (`bulk == true`) and `THREAD_PRIORITY_BELOW_NORMAL` during
-/// gameplay (`bulk == false`), avoiding redundant syscalls in steady state.
+/// Keeps pipeline workers and blob writers at reduced priority during
+/// hybrid-lowcore mode and gameplay, avoiding redundant syscalls in steady state.
 pub(super) fn sync_worker_priority(bulk: bool, current_bulk: &mut Option<bool>) {
-    if *current_bulk == Some(bulk) {
+    let reduced = !bulk || crate::host::hybrid_lowcore();
+    if *current_bulk == Some(reduced) {
         return;
     }
-    *current_bulk = Some(bulk);
+    *current_bulk = Some(reduced);
     // SAFETY: a plain call on our own thread.
     unsafe {
         use windows::Win32::System::Threading::{
             GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
             THREAD_PRIORITY_NORMAL,
         };
-        let prio = if bulk { THREAD_PRIORITY_NORMAL } else { THREAD_PRIORITY_BELOW_NORMAL };
+        let prio = if reduced { THREAD_PRIORITY_BELOW_NORMAL } else { THREAD_PRIORITY_NORMAL };
         let _ = SetThreadPriority(GetCurrentThread(), prio);
     }
-    crate::host::background_thread(!bulk);
+    crate::host::background_thread(reduced);
 }
 
 /// Opt-in driver shader compiler thread throttling (`LARP_THROTTLE_NV_COMPILER=1`).

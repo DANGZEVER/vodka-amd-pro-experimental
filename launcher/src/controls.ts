@@ -237,6 +237,19 @@ export const launchFields: LaunchFieldMeta[] = [
     choices: [['full', 'Full'], ['balanced', 'Balanced'], ['fast', 'Fast']],
   },
   {
+    key: 'schedulerMode',
+    label: 'CPU scheduler',
+    description: 'Hybrid low-core scheduling limits runtime workers on CPUs with six or fewer threads.',
+    control: 'select',
+    choices: [['auto', 'Auto'], ['hybrid-lowcore', 'Hybrid low-core']],
+  },
+  {
+    key: 'prewarmCache',
+    label: 'Prewarm shader cache on launch',
+    description: 'Prepare manifest-listed shader pipelines before starting the game. This can increase launch time.',
+    control: 'toggle',
+  },
+  {
     key: 'gpuCrashDiagnostics',
     label: 'GPU crash details',
     description: 'Save extra details in launcher.log after a GPU crash. May reduce performance.',
@@ -543,6 +556,8 @@ export const advancedEngineFields: string[] = [
   'upscaler_sharpener',
   'asyncCompute',
   'prepareMode',
+  'schedulerMode',
+  'prewarmCache',
   'lazyPipelines',
   'gpuCrashDiagnostics',
   'subrenderWorkers',

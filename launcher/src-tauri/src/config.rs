@@ -93,6 +93,8 @@ pub struct LaunchOptions {
     pub mip_bias: Option<f32>,
     /// Zero lets the runtime choose based on the available CPU threads.
     pub subrender_workers: u8,
+    pub scheduler_mode: String,
+    pub prewarm_cache: bool,
     pub lazy_pipelines: bool,
     pub prepare_mode: String,
     pub perf_overlay: bool,
@@ -170,6 +172,8 @@ impl Default for LaunchOptions {
             rt: "hardware".into(),
             mip_bias: None,
             subrender_workers: 0,
+            scheduler_mode: "auto".into(),
+            prewarm_cache: false,
             lazy_pipelines: false,
             prepare_mode: "full".into(),
             perf_overlay: false,
@@ -417,6 +421,10 @@ impl Config {
             "Choose a supported shader preparation mode"
         );
         ensure!(
+            matches!(options.scheduler_mode.as_str(), "auto" | "hybrid-lowcore"),
+            "Choose a supported CPU scheduler mode"
+        );
+        ensure!(
             matches!(options.subrender_workers, 0 | 5..=8),
             "Choose Auto to match your CPU or select 5 to 8 rendering threads."
         );
@@ -657,6 +665,8 @@ mod tests {
     fn old_configs_keep_full_preparation_and_modes_round_trip() {
         let mut config: Config = serde_json::from_str(r#"{"launch": {"lazyPipelines": true}}"#).unwrap();
         assert_eq!(config.launch.prepare_mode, "full");
+        assert_eq!(config.launch.scheduler_mode, "auto");
+        assert!(!config.launch.prewarm_cache);
         for mode in ["fast", "balanced", "full"] {
             config.launch.prepare_mode = mode.into();
             config.validate().unwrap();
@@ -667,6 +677,9 @@ mod tests {
             assert!(restored.launch.lazy_pipelines);
         }
         config.launch.prepare_mode = "unsupported".into();
+        assert!(config.validate().is_err());
+        config.launch.prepare_mode = "full".into();
+        config.launch.scheduler_mode = "unsupported".into();
         assert!(config.validate().is_err());
     }
 

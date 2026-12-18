@@ -339,6 +339,8 @@ mod tests {
         assert_eq!(config.launch.resolution, "1920x1080");
         assert_eq!(config.launch.rt, "off");
         assert!(config.launch.perf_overlay);
+        assert_eq!(config.launch.scheduler_mode, "hybrid-lowcore");
+        assert!(config.launch.prewarm_cache);
         assert_eq!(values["frame_rate"], "30");
         assert_eq!(values["upscaler"], "fsr");
         assert_eq!(values["upscaler_mode"], "balanced");

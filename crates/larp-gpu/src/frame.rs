@@ -26,40 +26,78 @@ const ORIGIN: u32 = 0;
 /// frame early).
 const TOKEN_ON_TIMEOUT: u32 = 2;
 const SIXTIETH: Duration = Duration::from_micros(16_667);
-/// Final spin-wait margin before a frame-wait deadline (`1.5 ms`), absorbing
-/// Windows `sleep()` timer overshoot (~0.5–1.5 ms) for smooth 30/40/60 FPS cap
-/// frame pacing.
-const SPIN_MARGIN: Duration = Duration::from_micros(1500);
-
-/// Splits a wait duration into `(coarse_sleep, spin_tail)`: sleeps up to
-/// [`SPIN_MARGIN`] before the deadline and spins the remaining tail.
-fn sleep_spin_split(wait: Duration) -> (Duration, Duration) {
-    if wait.is_zero() {
-        return (Duration::ZERO, Duration::ZERO);
-    }
-    if wait > SPIN_MARGIN {
-        (wait - SPIN_MARGIN, SPIN_MARGIN)
-    } else {
-        (Duration::ZERO, wait)
-    }
-}
 
 /// Measure actual blocking against the original target, including coarse overshoot.
-fn wait_until(deadline: Instant, mut now: impl FnMut() -> Instant, sleep: impl FnOnce(Duration)) -> (Duration, Duration) {
+fn wait_until(deadline: Instant, mut now: impl FnMut() -> Instant, mut sleep: impl FnMut(Duration)) -> (Duration, Duration) {
     let began = now();
-    let (coarse, _) = sleep_spin_split(deadline.saturating_duration_since(began));
-    if !coarse.is_zero() {
-        sleep(coarse);
-    }
     let mut end = began;
     if end < deadline {
-        end = now();
         while end < deadline {
-            std::hint::spin_loop();
+            sleep(deadline.saturating_duration_since(end));
             end = now();
         }
     }
     (end.saturating_duration_since(began), end.saturating_duration_since(deadline))
+}
+
+#[cfg(windows)]
+fn precise_sleep(duration: Duration) {
+    use std::sync::OnceLock;
+    use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        CreateWaitableTimerExW, SetWaitableTimer, WaitForSingleObject,
+    };
+
+    const CREATE_WAITABLE_TIMER_HIGH_RESOLUTION: u32 = 0x0000_0002;
+    const TIMER_ALL_ACCESS: u32 = 0x001F_0003;
+    struct Timer(windows_sys::Win32::Foundation::HANDLE);
+    impl Drop for Timer {
+        fn drop(&mut self) {
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+    thread_local! {
+        static TIMER: OnceLock<Option<Timer>> = const { OnceLock::new() };
+    }
+    let handle = TIMER.with(|timer| {
+        timer.get_or_init(|| {
+            let handle = unsafe {
+                CreateWaitableTimerExW(
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                    TIMER_ALL_ACCESS,
+                )
+            };
+            if handle.is_null() {
+                tracing::warn!("high-resolution frame timer unavailable; using OS sleep");
+                None
+            } else {
+                Some(Timer(handle))
+            }
+        }).as_ref().map(|timer| timer.0)
+    });
+    let Some(handle) = handle else {
+        return std::thread::sleep(duration);
+    };
+    let ticks = duration.as_nanos().div_ceil(100).clamp(1, i64::MAX as u128) as i64;
+    let due = -ticks;
+    let armed = unsafe { SetWaitableTimer(handle, &due, 0, None, std::ptr::null(), 0) };
+    if armed == 0 {
+        tracing::warn!("high-resolution frame timer could not be armed; using OS sleep");
+        return std::thread::sleep(duration);
+    }
+    if unsafe { WaitForSingleObject(handle, u32::MAX) } != WAIT_OBJECT_0 {
+        tracing::warn!("high-resolution frame timer wait failed; using OS sleep");
+        std::thread::sleep(duration);
+    }
+}
+
+#[cfg(not(windows))]
+fn precise_sleep(duration: Duration) {
+    std::thread::sleep(duration);
 }
 
 struct Clock {
@@ -266,7 +304,7 @@ pub(crate) extern "system" fn wait(
     let (blocked, _late) = if planned.is_zero() {
         (Duration::ZERO, Duration::ZERO)
     } else if let Some(deadline) = start.checked_add(target) {
-        wait_until(deadline, Instant::now, std::thread::sleep)
+        wait_until(deadline, Instant::now, precise_sleep)
     } else {
         hr = TIMEOUT;
         (Duration::ZERO, Duration::ZERO)
@@ -392,25 +430,20 @@ mod tests {
     }
 
     #[test]
-    fn sleep_spin_split_keeps_zero_overhead_and_caps_spin_tail_at_1500us() {
-        assert_eq!(sleep_spin_split(Duration::ZERO), (Duration::ZERO, Duration::ZERO));
-        assert_eq!(
-            sleep_spin_split(Duration::from_micros(500)),
-            (Duration::ZERO, Duration::from_micros(500))
+    fn frame_waits_sleep_until_deadline_without_busy_spinning() {
+        let epoch = Instant::now();
+        let now = std::cell::Cell::new(epoch);
+        let sleeps = std::cell::Cell::new(0);
+        let waited = wait_until(
+            epoch + Duration::from_millis(8),
+            || now.get(),
+            |duration| {
+                sleeps.set(sleeps.get() + 1);
+                now.set(now.get() + duration);
+            },
         );
-        assert_eq!(
-            sleep_spin_split(Duration::from_micros(1500)),
-            (Duration::ZERO, Duration::from_micros(1500))
-        );
-        assert_eq!(
-            sleep_spin_split(Duration::from_micros(1501)),
-            (Duration::from_micros(1), Duration::from_micros(1500))
-        );
-        assert_eq!(
-            sleep_spin_split(SIXTIETH),
-            (Duration::from_micros(16_667 - 1500), Duration::from_micros(1500))
-        );
-
+        assert_eq!(sleeps.get(), 1);
+        assert_eq!(waited, (Duration::from_millis(8), Duration::ZERO));
     }
 
     #[test]

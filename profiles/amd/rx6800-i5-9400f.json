@@ -4,7 +4,10 @@
     "console": "series-s",
     "resolution": "1920x1080",
     "rt": "off",
-    "perfOverlay": true
+    "perfOverlay": true,
+    "schedulerMode": "hybrid-lowcore",
+    "prewarmCache": true,
+    "prepareMode": "balanced"
   },
   "settings": {
     "frame_rate": "30",

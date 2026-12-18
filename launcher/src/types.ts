@@ -49,6 +49,8 @@ export interface LaunchOptions {
   rt: string
   mipBias: number | null
   subrenderWorkers: number
+  schedulerMode: 'auto' | 'hybrid-lowcore'
+  prewarmCache: boolean
   lazyPipelines: boolean
   prepareMode: 'full' | 'balanced' | 'fast'
   perfOverlay: boolean
