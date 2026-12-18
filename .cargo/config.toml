@@ -1,5 +1,5 @@
 [env]
-# Tracy's client (`larp-tracy`, feature `tracy`) without call stacks: the
-# layer asks for none, and on Windows their set-up loads every module's
-# symbols through DbgHelp and changes `_NT_SYMBOL_PATH`.
 TRACY_CLIENT_SYS_CXXFLAGS = "-DTRACY_NO_CALLSTACK"
+
+[build]
+rustflags = ["-C", "target-cpu=x86-64-v3", "-C", "opt-level=3"]

@@ -1594,7 +1594,7 @@ export default {
   "Zinc": "Цинк",
   "asks for admin": "требуются права администратора",
   "borderless": "без рамки",
-  "by skuza": "от skuza",
+  "by DANGZEVER": "от DANGZEVER",
   "close browsers and overlays (Discord, GeForce Experience, RivaTuner)": "закройте браузеры и программы с оверлеями (Discord, GeForce Experience, RivaTuner)",
   "full": "полная",
   "game ": "игры",

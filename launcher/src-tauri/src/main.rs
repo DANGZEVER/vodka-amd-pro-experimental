@@ -146,7 +146,7 @@ fn settings_write(io: &Mutex<bool>) -> Reply<MutexGuard<'_, bool>> {
     Ok(frozen)
 }
 
-// Adapted from pLexiiCoGrapher's skuza-oss/vodka#1394. Always take operations
+// Adapted from pLexiiCoGrapher's DANGZEVER/vodka-amd-pro-experimental#1394. Always take operations
 // first. While it is held, no update can freeze the launcher, so operations
 // that don't touch settings can release the second guard immediately.
 fn begin_operation<'a>(
@@ -520,10 +520,10 @@ async fn install_update(
 /// Community links the launcher may open. Only these fixed URLs are accepted.
 const COMMUNITY_LINKS: &[(&str, &str)] = &[
     ("sdk-license", "https://learn.microsoft.com/legal/windows-sdk/license"),
-    ("releases", "https://github.com/skuza-oss/vodka/releases"),
+    ("releases", "https://github.com/DANGZEVER/vodka-amd-pro-experimental/releases"),
     ("report-issue", diagnostics::ISSUE_URL),
     ("fluxer", "https://fluxer.gg/KWtkSeP9"),
-    ("kofi", "https://ko-fi.com/skuza"),
+    ("kofi", "https://ko-fi.com/DANGZEVER"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
 ];

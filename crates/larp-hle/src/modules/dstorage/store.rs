@@ -128,7 +128,7 @@ impl Hasher for KeyHasher {
 }
 
 // A growing map only stalls readers of the same shard. Adapted from
-// @fantastic-candy (skuza-oss/vodka#2181) for the batched writer.
+// @fantastic-candy (DANGZEVER/vodka-amd-pro-experimental#2181) for the batched writer.
 const SHARD_BITS: u32 = 4;
 const INDEX_SHARDS: usize = 1 << SHARD_BITS;
 type IndexMap = HashMap<Key, Loc, BuildHasherDefault<KeyHasher>>;
@@ -592,7 +592,7 @@ fn append_batch_with(
             continue;
         };
         let head_len = RECORD_HEAD + entry.path.len();
-        // @hodenbaer (skuza-oss/vodka#2260): reject before scanning the
+        // @hodenbaer (DANGZEVER/vodka-amd-pro-experimental#2260): reject before scanning the
         // payload, but keep trying smaller records in this batch.
         let record_len = head_len as u64 + u64::from(len);
         let plain_zlib = entry.key.plain_zlib();

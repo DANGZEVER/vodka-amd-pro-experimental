@@ -7,7 +7,7 @@
 //! Ported from LarpCity (`gamingwithhomie69/larpcity` `pipeline/manifest.rs`,
 //! GPL-3.0-or-later) and adapted to VODKA's shader-cache identity and runtime
 //! switches. Per-identity storage adapted from wh0am-i
-//! (skuza-oss/vodka#1314).
+//! (DANGZEVER/vodka-amd-pro-experimental#1314).
 //!
 //! A blob's name is a hash of the host description, which follows from the
 //! title pipeline's key only for one build of everything between them: the
