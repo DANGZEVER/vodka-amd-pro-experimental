@@ -265,7 +265,7 @@ fn unknown_json_survives_a_clean_read_but_is_dropped_on_rewrite() {
     for object in [&json, &json["launch"], &json["paths"], &json["theme"]] {
         assert!(object.get("future").is_none());
     }
-    input["launch"]["rt"] = json!("off");
+    input["launch"]["rt"] = json!("invalid");
     fs::write(&file, input.to_string()).unwrap();
     assert_eq!(Config::load(root).unwrap(), config);
     assert_eq!(fs::read(&file).unwrap(), saved);

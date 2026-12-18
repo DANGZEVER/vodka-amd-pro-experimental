@@ -83,7 +83,7 @@ fn inspect_file(file: &File, exe: &Path) -> Result<Option<Entry>> {
             link.GetArguments(&mut args)?;
             link.GetDescription(&mut description)?;
         }
-        if Path::new(&string(&target)) != exe {
+        if !same_path(Path::new(&string(&target)), exe) {
             return Ok(None);
         }
         let args = string(&args);
@@ -102,9 +102,9 @@ fn inspect_file(file: &File, exe: &Path) -> Result<Option<Entry>> {
             link.GetWorkingDirectory(&mut folder)?;
             link.GetIconLocation(&mut icon, &mut index)?;
             let flags = link.cast::<IShellLinkDataList>()?.GetFlags()?;
-            Ok((Path::new(&string(&icon)) == exe
+            Ok((same_path(Path::new(&string(&icon)), exe)
                 && index == 0
-                && Some(Path::new(&string(&folder))) == exe.parent()
+                && exe.parent().map(|p| same_path(Path::new(&string(&folder)), p)).unwrap_or(false)
                 && link.GetHotkey()? == 0
                 && link.GetShowCmd()? == SW_SHOWNORMAL
                 && flags & SLDF_RUNAS_USER.0 as u32 == 0)
@@ -207,4 +207,10 @@ fn shell_link_has_the_launcher_icon_and_working_directory() {
         Ok(())
     })
     .unwrap();
+}
+
+fn same_path(a: &Path, b: &Path) -> bool {
+    let ca = std::fs::canonicalize(a).unwrap_or_else(|_| a.to_path_buf());
+    let cb = std::fs::canonicalize(b).unwrap_or_else(|_| b.to_path_buf());
+    ca == cb || ca.to_string_lossy().eq_ignore_ascii_case(&cb.to_string_lossy())
 }

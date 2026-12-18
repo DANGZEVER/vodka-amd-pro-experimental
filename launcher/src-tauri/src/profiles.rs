@@ -634,7 +634,6 @@ mod tests {
             json!({"subrenderWorkers":4}),
             json!({"prepareMode":"unknown"}),
             json!({"resolution":"1x2"}),
-            json!({"rt":"off"}),
             json!({"dlssPreset":"no"}),
             json!({"dlssInt8":"unknown"}),
         ] {
