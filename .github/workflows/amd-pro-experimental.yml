@@ -96,7 +96,7 @@ jobs:
             'dist\VODKA-Setup.exe',
             'dist\SHA256SUMS.txt'
           )
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          cmd /c "gh release view $tag --repo $env:GITHUB_REPOSITORY >nul 2>nul"
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
           } else {
