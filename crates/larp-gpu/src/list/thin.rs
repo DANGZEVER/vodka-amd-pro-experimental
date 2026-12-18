@@ -1845,7 +1845,7 @@ fn start() {
         largest_first = by_size,
         priority = prio_mode.label(),
         disable_throttling = prio_mode.disable_throttling(),
-        cores = if fast_cores { "fast" } else { "all" },
+        cores = if frame_cores { "fast" } else { "all" },
         "deferred lists: list calls are written down and translated by threads of ours (LARP_DEFER_LISTS=1, or auto: as tried)"
     );
 }
