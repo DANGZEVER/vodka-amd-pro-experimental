@@ -1,6 +1,6 @@
 use std::{
     ffi::OsString,
-    fs::File,
+    fs::{self, File},
     io::Read,
     os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle},
     path::Path,
@@ -56,6 +56,16 @@ fn string(buf: &[u16]) -> OsString {
     OsString::from_wide(&buf[..len])
 }
 
+fn same_executable_path(target: &Path, exe: &Path) -> bool {
+    if target == exe {
+        return true;
+    }
+    matches!(
+        (fs::canonicalize(target), fs::canonicalize(exe)),
+        (Ok(target), Ok(exe)) if target == exe
+    )
+}
+
 pub(crate) fn inspect(path: &Path, exe: &Path) -> Result<Option<Entry>> {
     inspect_file(&File::open(path)?, exe)
 }
@@ -83,7 +93,7 @@ fn inspect_file(file: &File, exe: &Path) -> Result<Option<Entry>> {
             link.GetArguments(&mut args)?;
             link.GetDescription(&mut description)?;
         }
-        if Path::new(&string(&target)) != exe {
+        if !same_executable_path(Path::new(&string(&target)), exe) {
             return Ok(None);
         }
         let args = string(&args);

@@ -83,7 +83,8 @@ fn empty_config_has_the_windows_wire_defaults() {
             "streamBudget": null, "cardBudget": null, "keptMipsMb": null,
             "ultimateEdition": false, "viceCityPack": false,
             "dlssPreset": "default", "dlssInt8": "off", "rt": "hardware", "mipBias": null,
-            "subrenderWorkers": 0, "lazyPipelines": false, "prepareMode": "full",
+            "subrenderWorkers": 0, "schedulerMode": "auto", "prewarmCache": false,
+            "lazyPipelines": false, "prepareMode": "full",
             "perfOverlay": false, "hidePipelineBanner": false, "autoMinimize": true,
             "gameLanguage": "auto", "ultrawide": false, "disableNativeMods": false,
             "allowTearing": true, "vsync": false, "asyncCompute": true,
@@ -267,7 +268,9 @@ fn unknown_json_survives_a_clean_read_but_is_dropped_on_rewrite() {
     }
     input["launch"]["rt"] = json!("off");
     fs::write(&file, input.to_string()).unwrap();
-    assert_eq!(Config::load(root).unwrap(), config);
+    let mut expected = config;
+    expected.launch.rt = "off".into();
+    assert_eq!(Config::load(root).unwrap(), expected);
     assert_eq!(fs::read(&file).unwrap(), saved);
 }
 

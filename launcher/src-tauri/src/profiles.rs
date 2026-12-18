@@ -635,8 +635,8 @@ mod tests {
             json!({"mipBias":1e80}),
             json!({"subrenderWorkers":4}),
             json!({"prepareMode":"unknown"}),
+            json!({"schedulerMode":"unknown"}),
             json!({"resolution":"1x2"}),
-            json!({"rt":"off"}),
             json!({"dlssPreset":"no"}),
             json!({"dlssInt8":"unknown"}),
         ] {
