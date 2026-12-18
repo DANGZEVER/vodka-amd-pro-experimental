@@ -953,6 +953,7 @@ fn sweep() {
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
     crate::shadow::let_go_idle();
+    crate::pieces::trim_idle();
     crate::rt::trim_live_tables();
     crate::poolheap::trim_layouts();
     crate::heaps::trim_idle_card_spare();
